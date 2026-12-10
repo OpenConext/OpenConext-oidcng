@@ -22,4 +22,14 @@ public class AuthenticationRequest {
     private String clientId;
 
     private String originalRequestUrl;
+
+    /*
+     * The parameters of the original request as a form-urlencoded string. Needed for POST requests, as the
+     * originalRequestUrl then contains no parameters. Null for records saved before this field was introduced.
+     */
+    private String originalRequestParameters;
+
+    public AuthenticationRequest(String id, Date expiresIn, String clientId, String originalRequestUrl) {
+        this(id, expiresIn, clientId, originalRequestUrl, null);
+    }
 }

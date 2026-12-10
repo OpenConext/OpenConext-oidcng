@@ -46,6 +46,26 @@ public class SavedRequestBindingTest {
         assertThrows(UnauthorizedException.class, () -> assertMatches(Map.of("client_id", "client", "max_age", "0")));
     }
 
+    private void savedPost(Map<String, String[]> bodyParameters) {
+        when(repository.findById("id")).thenReturn(Optional.of(new AuthenticationRequest("id", new Date(), "client",
+            "https://connect/oidc/authorize?continue", SavedRequestBinding.encodeParameters(bodyParameters))));
+    }
+
+    @Test
+    public void postParametersAreComparedWithTheSavedBody() {
+        savedPost(Map.of("client_id", new String[]{"client"}, "acr_values", new String[]{"b a"}, "state", new String[]{"a/b c&d=e"}));
+        assertMatches(Map.of("continue", "", "client_id", "client", "acr_values", "a b", "state", "a/b c&d=e"));
+    }
+
+    @Test
+    public void changedPostParameterIsRejected() {
+        savedPost(Map.of("client_id", new String[]{"client"}, "acr_values", new String[]{"loa2"}));
+        assertThrows(UnauthorizedException.class, () ->
+            assertMatches(Map.of("continue", "", "client_id", "client", "acr_values", "loa3")));
+        assertThrows(UnauthorizedException.class, () ->
+            assertMatches(Map.of("continue", "", "client_id", "client", "acr_values", "loa2", "max_age", "0")));
+    }
+
     @Test
     public void missingSavedRequestIsRejected() {
         when(repository.findById("nope")).thenReturn(Optional.empty());

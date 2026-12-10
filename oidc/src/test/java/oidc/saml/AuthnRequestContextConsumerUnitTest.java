@@ -4,13 +4,17 @@ import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.http.HttpServletRequest;
 import oidc.exceptions.CookiesNotSupportedException;
 import oidc.exceptions.JWTRequestURIMismatchException;
+import oidc.exceptions.UnauthorizedException;
+import oidc.model.AuthenticationRequest;
 import oidc.model.OpenIDClient;
 import oidc.model.Scope;
 import oidc.repository.AuthenticationRequestRepository;
 import oidc.repository.OpenIDClientRepository;
+import oidc.secure.SavedRequestBinding;
 import oidc.secure.SignedJWTTest;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.opensaml.core.config.ConfigurationService;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistry;
 import org.opensaml.saml.saml2.core.AuthnRequest;
@@ -21,15 +25,18 @@ import org.springframework.security.saml2.provider.service.web.authentication.Op
 import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.security.web.savedrequest.RequestCache;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static java.util.Collections.singletonList;
 import static oidc.model.EntityType.OAUTH_RS;
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class AuthnRequestContextConsumerUnitTest extends AbstractSamlUnitTest implements SignedJWTTest {
@@ -138,6 +145,45 @@ public class AuthnRequestContextConsumerUnitTest extends AbstractSamlUnitTest im
         subject.accept(ctx);
 
         assertTrue(authnRequest.isForceAuthn());
+    }
+
+    @Test
+    public void postParametersAreSavedAndBoundToTheReplayedRequest() {
+        OpenIDClient openIDClient = new OpenIDClient("clientId", singletonList("http://redirect"), singletonList(new Scope("openid")), singletonList("authorization_code"));
+        when(openIDClientRepository.findOptionalByClientId("mock_sp")).thenReturn(Optional.of(openIDClient));
+
+        //For a POST the parameters are in the body, the redirect URL of the saved request only contains 'continue'
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/oidc/authorize");
+        request.setContentType("application/x-www-form-urlencoded");
+        request.addParameter("client_id", "mock_sp");
+        request.addParameter("response_type", "code");
+        request.addParameter("acr_values", "http://loa2");
+        request.addParameter("state", "a/b c&d=e");
+
+        DefaultSavedRequest savedRequest = new DefaultSavedRequest(request, "continue");
+        when(requestCache.getRequest(any(HttpServletRequest.class), any())).thenReturn(savedRequest);
+
+        OpenSaml5AuthenticationRequestResolver.AuthnRequestContext ctx =
+                new OpenSaml5AuthenticationRequestResolver.AuthnRequestContext(request, relyingParty, getAuthnRequest());
+        subject.accept(ctx);
+
+        ArgumentCaptor<AuthenticationRequest> captor = ArgumentCaptor.forClass(AuthenticationRequest.class);
+        verify(authenticationRequestRepository).insert(captor.capture());
+        AuthenticationRequest saved = captor.getValue();
+        assertEquals("http://localhost/oidc/authorize?continue", saved.getOriginalRequestUrl());
+        assertNotNull(saved.getOriginalRequestParameters());
+
+        AuthenticationRequestRepository repository = mock(AuthenticationRequestRepository.class);
+        when(repository.findById(saved.getId())).thenReturn(Optional.of(saved));
+        Map<String, String> replayed = Map.of("continue", "", "client_id", "mock_sp", "response_type", "code",
+                "acr_values", "http://loa2", "state", "a/b c&d=e");
+        //The replayed request with the restored POST parameters matches the saved request
+        SavedRequestBinding.assertMatchesSavedRequest(repository, saved.getId(), replayed, Set.of());
+
+        Map<String, String> tampered = new HashMap<>(replayed);
+        tampered.put("acr_values", "http://loa3");
+        assertThrows(UnauthorizedException.class, () ->
+                SavedRequestBinding.assertMatchesSavedRequest(repository, saved.getId(), tampered, Set.of()));
     }
 
     @Test(expected = CookiesNotSupportedException.class)

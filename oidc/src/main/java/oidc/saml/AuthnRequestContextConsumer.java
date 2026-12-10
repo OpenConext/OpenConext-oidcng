@@ -12,19 +12,36 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.SneakyThrows;
 import oidc.endpoints.AuthorizationEndpoint;
-import oidc.exceptions.*;
+import oidc.exceptions.CookiesNotSupportedException;
+import oidc.exceptions.InvalidGrantException;
+import oidc.exceptions.JWTRequestURIMismatchException;
+import oidc.exceptions.UnknownClientException;
+import oidc.exceptions.WrappingException;
 import oidc.log.MDCContext;
 import oidc.manage.ServiceProviderTranslation;
 import oidc.model.OpenIDClient;
 import oidc.repository.AuthenticationRequestRepository;
 import oidc.repository.OpenIDClientRepository;
 import oidc.secure.JWTRequest;
+import oidc.secure.SavedRequestBinding;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.opensaml.core.config.ConfigurationService;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistry;
-import org.opensaml.saml.saml2.core.*;
-import org.opensaml.saml.saml2.core.impl.*;
+import org.opensaml.saml.saml2.core.AuthnContextClassRef;
+import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
+import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.IDPEntry;
+import org.opensaml.saml.saml2.core.IDPList;
+import org.opensaml.saml.saml2.core.RequestedAuthnContext;
+import org.opensaml.saml.saml2.core.RequesterID;
+import org.opensaml.saml.saml2.core.Scoping;
+import org.opensaml.saml.saml2.core.impl.AuthnContextClassRefBuilder;
+import org.opensaml.saml.saml2.core.impl.IDPEntryBuilder;
+import org.opensaml.saml.saml2.core.impl.IDPListBuilder;
+import org.opensaml.saml.saml2.core.impl.RequestedAuthnContextBuilder;
+import org.opensaml.saml.saml2.core.impl.RequesterIDBuilder;
+import org.opensaml.saml.saml2.core.impl.ScopingBuilder;
 import org.springframework.security.saml2.provider.service.web.authentication.OpenSaml5AuthenticationRequestResolver;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
@@ -39,7 +56,13 @@ import java.nio.charset.Charset;
 import java.security.cert.CertificateException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -98,14 +121,14 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
 
         Map<String, String[]> parameterMap = savedRequest.getParameterMap();
         Map<String, List<String>> parameters = parameterMap.keySet().stream()
-                .collect(Collectors.toMap(key -> key, key -> Arrays.asList(parameterMap.get(key))));
+            .collect(Collectors.toMap(key -> key, key -> Arrays.asList(parameterMap.get(key))));
         List<String> clientIds = parameters.get("client_id");
         String clientId = CollectionUtils.isEmpty(clientIds) ? null : clientIds.get(0);
         if (!StringUtils.hasText(clientId)) {
             throw new UnknownClientException(String.format("client_id parameter missing in parameters: %s", parameters));
         }
         OpenIDClient openIDClient = openIDClientRepository.findOptionalByClientId(clientId)
-                .orElseThrow(() -> new UnknownClientException(clientId));
+            .orElseThrow(() -> new UnknownClientException(clientId));
 
         //If this a device code flow, we don't validate redirect URI's
         List<String> userCode = parameters.get("user_code");
@@ -113,7 +136,7 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
             List<String> grants = openIDClient.getGrants();
             if (!grants.contains(GrantType.DEVICE_CODE.getValue())) {
                 throw new InvalidGrantException(String.format("Grant types %s for client %s does not allow for device code flow",
-                        grants, openIDClient.getClientId()));
+                    grants, openIDClient.getClientId()));
             }
         } else {
             List<String> redirectUris = parameters.get("redirect_uri");
@@ -182,15 +205,15 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
         String requestUrlP = param("request_uri", request);
         if (StringUtils.hasText(requestP) || StringUtils.hasText(requestUrlP)) {
             OpenIDClient openIDClient = openIDClientRepository.findOptionalByClientId(clientId)
-                    .orElseThrow(() -> new UnknownClientException(clientId));
+                .orElseThrow(() -> new UnknownClientException(clientId));
             if (StringUtils.hasText(requestUrlP) && !requestUrlP.equalsIgnoreCase(openIDClient.getJwtRequestUri())) {
                 throw new JWTRequestURIMismatchException(
-                        String.format("JWT request_uri mismatch for RP %s. Requested %s, configured %s",
-                                openIDClient.getClientId(), requestUrlP, openIDClient.getJwtRequestUri()));
+                    String.format("JWT request_uri mismatch for RP %s. Requested %s, configured %s",
+                        openIDClient.getClientId(), requestUrlP, openIDClient.getJwtRequestUri()));
             }
             try {
                 com.nimbusds.openid.connect.sdk.AuthenticationRequest authRequest =
-                        com.nimbusds.openid.connect.sdk.AuthenticationRequest.parse(request);
+                    com.nimbusds.openid.connect.sdk.AuthenticationRequest.parse(request);
                 authRequest = JWTRequest.parse(authRequest, openIDClient);
                 List<ACR> acrValuesObjects = authRequest.getACRValues();
                 parseAcrValues(authnRequest, acrValuesObjects);
@@ -219,14 +242,14 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
     private IDPList addIdpEntries(String loginHint) {
         IDPEntryBuilder idpEntryBuilder = (IDPEntryBuilder) registry.getBuilderFactory().getBuilder(IDPEntry.DEFAULT_ELEMENT_NAME);
         List<IDPEntry> idpEntries = Stream.of(loginHint.split(","))
-                .map(String::trim)
-                .filter(this::isValidURI)
-                .map(s -> {
-                    IDPEntry idpEntry = idpEntryBuilder.buildObject();
-                    idpEntry.setProviderID(s);
-                    return idpEntry;
-                })
-                .toList();
+            .map(String::trim)
+            .filter(this::isValidURI)
+            .map(s -> {
+                IDPEntry idpEntry = idpEntryBuilder.buildObject();
+                idpEntry.setProviderID(s);
+                return idpEntry;
+            })
+            .toList();
         IDPList idpList = ((IDPListBuilder) registry.getBuilderFactory().getBuilder(IDPList.DEFAULT_ELEMENT_NAME)).buildObject();
         idpList.getIDPEntrys().addAll(idpEntries);
         return idpList;
@@ -234,7 +257,7 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
 
     private Scoping getScoping(String entityId) {
         ScopingBuilder scopingBuilder = (ScopingBuilder) registry.getBuilderFactory()
-                .getBuilder(Scoping.DEFAULT_ELEMENT_NAME);
+            .getBuilder(Scoping.DEFAULT_ELEMENT_NAME);
 
         Scoping scoping = scopingBuilder.buildObject();
         addRequesterIds(entityId, scoping);
@@ -243,7 +266,7 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
 
     private void addRequesterIds(String entityId, Scoping scoping) {
         RequesterIDBuilder requesterIDBuilder = (RequesterIDBuilder) registry.getBuilderFactory()
-                .getBuilder(RequesterID.DEFAULT_ELEMENT_NAME);
+            .getBuilder(RequesterID.DEFAULT_ELEMENT_NAME);
         RequesterID requesterID = requesterIDBuilder.buildObject();
         requesterID.setURI(entityId);
 
@@ -271,18 +294,19 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
         LOG.debug("Saving AuthenticationRequest with redirectURL: " + savedRequest.getRedirectUrl());
 
         authenticationRequestRepository.insert(
-                new oidc.model.AuthenticationRequest(id, expiresIn, clientID != null ? clientID.getValue() : null, savedRequest.getRedirectUrl())
+            new oidc.model.AuthenticationRequest(id, expiresIn, clientID != null ? clientID.getValue() : null, savedRequest.getRedirectUrl(),
+                SavedRequestBinding.encodeParameters(savedRequest.getParameterMap()))
         );
     }
 
     private void parseAcrValues(AuthnRequest authnRequest, List<ACR> acrValuesObjects) {
         if (!CollectionUtils.isEmpty(acrValuesObjects)) {
             RequestedAuthnContextBuilder requestedAuthnContextBuilder = (RequestedAuthnContextBuilder) registry.getBuilderFactory()
-                    .getBuilder(RequestedAuthnContext.DEFAULT_ELEMENT_NAME);
+                .getBuilder(RequestedAuthnContext.DEFAULT_ELEMENT_NAME);
             RequestedAuthnContext requestedAuthnContext = requestedAuthnContextBuilder.buildObject();
             requestedAuthnContext.setComparison(AuthnContextComparisonTypeEnumeration.EXACT);
             AuthnContextClassRefBuilder authnContextClassRefBuilder = (AuthnContextClassRefBuilder) registry.getBuilderFactory()
-                    .getBuilder(AuthnContextClassRef.DEFAULT_ELEMENT_NAME);
+                .getBuilder(AuthnContextClassRef.DEFAULT_ELEMENT_NAME);
 
             List<AuthnContextClassRef> authnContextClassRefs = acrValuesObjects.stream().map(acr -> {
                 AuthnContextClassRef authnContextClassRef = authnContextClassRefBuilder.buildObject();
