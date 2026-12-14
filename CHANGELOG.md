@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.7.3
+
+- Fix authorization requests sent with POST, which 8.7.2 rejected after authentication. For POST requests the saved redirect URL contains no parameters, so the original request parameters are now stored with the authentication request and the replay check compares against those
+
 ## 8.7.2
 
 - Security hardening of the authorization flow: the authenticated session is now bound to the client and request it was started for (authorization, consent and device flow)
