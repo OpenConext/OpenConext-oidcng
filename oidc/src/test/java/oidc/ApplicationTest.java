@@ -6,12 +6,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
-import static org.apache.http.HttpStatus.SC_OK;
 import static org.hamcrest.Matchers.equalTo;
 
 @RunWith(SpringRunner.class)
@@ -32,7 +32,7 @@ public class ApplicationTest { // Do not inherit from AbstractIntegrationTest to
                 .when()
                 .get("internal/health")
                 .then()
-                .statusCode(SC_OK)
+                .statusCode(HttpStatus.OK.value())
                 .body("status", equalTo("UP"));
     }
 

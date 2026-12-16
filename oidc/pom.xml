@@ -6,12 +6,12 @@
     <parent>
         <groupId>org.openconext</groupId>
         <artifactId>oidcng-parent</artifactId>
-        <version>8.7.3</version>
+        <version>9.0.0-SNAPSHOT</version>
     </parent>
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.github.cloudyrock.mongock</groupId>
+                <groupId>io.mongock</groupId>
                 <artifactId>mongock-bom</artifactId>
                 <version>${mongock-bom.version}</version>
                 <type>pom</type>
@@ -101,12 +101,12 @@
             <version>${opensaml-saml.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.github.cloudyrock.mongock</groupId>
-            <artifactId>mongock-spring-v5</artifactId>
+            <groupId>io.mongock</groupId>
+            <artifactId>mongock-springboot-v3</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.github.cloudyrock.mongock</groupId>
-            <artifactId>mongodb-springdata-v3-driver</artifactId>
+            <groupId>io.mongock</groupId>
+            <artifactId>mongodb-springdata-v4-driver</artifactId>
         </dependency>
         <!-- https://mvnrepository.com/artifact/org.bouncycastle/bcpkix-jdk18on -->
         <dependency>
@@ -163,13 +163,13 @@
         </dependency>
         <dependency>
             <groupId>io.rest-assured</groupId>
-            <artifactId>json-path</artifactId>
+            <artifactId>json-path-gpath</artifactId>
             <version>${rest-assured.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.rest-assured</groupId>
-            <artifactId>xml-path</artifactId>
+            <artifactId>xml-path-gpath</artifactId>
             <version>${rest-assured.version}</version>
             <scope>test</scope>
         </dependency>
@@ -261,8 +261,7 @@
                         <version>${dependency-check-maven.version}</version>
                         <configuration>
                             <format>ALL</format>
-                            <failBuildOnCVSS>7</failBuildOnCVSS>
-                            <failBuildOnAnyVulnerability>true</failBuildOnAnyVulnerability>
+                            <failBuildOnCVSS>0</failBuildOnCVSS>
                             <mavenSettingsProxyId>kenproxy</mavenSettingsProxyId>
                         </configuration>
                         <executions>

@@ -2,7 +2,7 @@ package oidc.mongo;
 
 import com.github.cloudyrock.mongock.ChangeLog;
 import com.github.cloudyrock.mongock.ChangeSet;
-import com.github.cloudyrock.mongock.driver.mongodb.springdata.v3.decorator.impl.MongockTemplate;
+import com.github.cloudyrock.mongock.driver.mongodb.springdata.v4.decorator.impl.MongockTemplate;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Indexes;
@@ -40,12 +40,12 @@ public class MongoChangelog {
         if (!mongoTemplate.collectionExists("signing_keys")) {
             mongoTemplate.createCollection("signing_keys");
         }
-        mongoTemplate.indexOps(SigningKey.class).ensureIndex(new Index("created", Sort.Direction.DESC));
+        mongoTemplate.indexOps(SigningKey.class).createIndex(new Index("created", Sort.Direction.DESC));
 
         if (!mongoTemplate.collectionExists("symmetric_keys")) {
             mongoTemplate.createCollection("symmetric_keys");
         }
-        mongoTemplate.indexOps(SymmetricKey.class).ensureIndex(new Index("created", Sort.Direction.DESC));
+        mongoTemplate.indexOps(SymmetricKey.class).createIndex(new Index("created", Sort.Direction.DESC));
     }
 
     @ChangeSet(order = "003", id = "createUserConsentIndex", author = "Okke Harsta")
@@ -64,7 +64,7 @@ public class MongoChangelog {
     @ChangeSet(order = "005", id = "removeAndRebuildRefreshTokenIndex", author = "Okke Harsta")
     public void removeAndRebuildRefreshTokenIndex(MongockTemplate mongoTemplate) {
         mongoTemplate.indexOps(RefreshToken.class)
-                .ensureIndex(new Index("value", Sort.Direction.ASC).named(String.format("value_unique")).unique());
+                .createIndex(new Index("value", Sort.Direction.ASC).named(String.format("value_unique")).unique());
     }
 
     @ChangeSet(order = "006", id = "dropValueIndexes", author = "Okke Harsta")
@@ -73,7 +73,7 @@ public class MongoChangelog {
             IndexOperations indexOperations = mongoTemplate.indexOps(collection);
             //This will not drop the '_id' index
             indexOperations.dropAllIndexes();
-            indexOperations.ensureIndex(new Index("jwtId", Sort.Direction.ASC));
+            indexOperations.createIndex(new Index("jwtId", Sort.Direction.ASC));
         });
     }
 
@@ -94,8 +94,8 @@ public class MongoChangelog {
         }
         //Main retrieval key's
         IndexOperations indexOperations = mongoTemplate.indexOps(DeviceAuthorization.class);
-        indexOperations.ensureIndex(new Index("deviceCode", Sort.Direction.DESC));
-        indexOperations.ensureIndex(new Index("userCode", Sort.Direction.DESC));
+        indexOperations.createIndex(new Index("deviceCode", Sort.Direction.DESC));
+        indexOperations.createIndex(new Index("userCode", Sort.Direction.DESC));
     }
 
     @ChangeSet(order = "010", id = "dummy", author = "Okke Harsta")
@@ -116,7 +116,7 @@ public class MongoChangelog {
                 IndexOperations indexOperations = mongoTemplate.indexOps(collection);
                 Index index = new Index(field, Sort.Direction.ASC).named(String.format("%s_unique", field));
                 index = unique ? index.unique() : index;
-                indexOperations.ensureIndex(index);
+                indexOperations.createIndex(index);
             });
         });
     }

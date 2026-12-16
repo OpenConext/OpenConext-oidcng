@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import oidc.config.OidcCorsConfigurationSource;
 import oidc.config.TokenUsers;
+import oidc.config.TrustedAuthorizationServers;
 import oidc.crypto.KeyGenerator;
 import oidc.log.MDCContextFilter;
 import oidc.repository.AuthenticationRequestRepository;
@@ -287,7 +288,7 @@ public class SecurityConfiguration {
 
     @Order(2)
     @Configuration
-    @EnableConfigurationProperties(TokenUsers.class)
+    @EnableConfigurationProperties({TokenUsers.class, TrustedAuthorizationServers.class})
     public static class AppSecurity {
 
         private @Value("${manage.user}")

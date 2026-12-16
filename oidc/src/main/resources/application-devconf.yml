@@ -22,6 +22,8 @@ features:
   enforce-eduid-resource-server-linked-account: true
   # Do we show consent if configured for a RP in manage
   consent-enabled: true
+  # Do we forward introspection requests for tokens issued by other, trusted Authorization Servers (AARC-G052)
+  proxied-token-introspection: false
 
 sp:
   entity_id: https://connect.dev.openconext.local

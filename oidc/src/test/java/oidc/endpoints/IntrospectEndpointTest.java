@@ -10,12 +10,12 @@ import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import io.restassured.response.Response;
 import oidc.AbstractIntegrationTest;
 import oidc.model.AccessToken;
-import org.apache.http.HttpStatus;
 import org.bson.Document;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.query.BasicQuery;
+import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -188,7 +188,7 @@ public class IntrospectEndpointTest extends AbstractIntegrationTest {
         stubFor(get(urlPathMatching("/attribute-manipulation"))
             .willReturn(aResponse()
                 .withHeader("Content-Type", "application/json")
-                .withStatus(HttpStatus.SC_BAD_REQUEST)));
+                .withStatus(HttpStatus.BAD_REQUEST.value())));
 
         Map<String, Object> results = given()
             .when()

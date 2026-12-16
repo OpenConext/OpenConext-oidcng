@@ -17,6 +17,7 @@ import oidc.model.OpenIDClient;
 import oidc.model.User;
 import oidc.repository.AccessTokenRepository;
 import oidc.repository.OpenIDClientRepository;
+import oidc.secure.ProxiedTokenIntrospection;
 import oidc.secure.TokenGenerator;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -45,6 +46,7 @@ public class IntrospectEndpoint extends SecureEndpoint {
     private final String issuer;
     private final TokenGenerator tokenGenerator;
     private final AttributePseudonymisation attributePseudonymisation;
+    private final ProxiedTokenIntrospection proxiedTokenIntrospection;
     private final boolean enforceEduidResourceServerLinkedAccount;
 
 
@@ -52,12 +54,14 @@ public class IntrospectEndpoint extends SecureEndpoint {
                               OpenIDClientRepository openIDClientRepository,
                               TokenGenerator tokenGenerator,
                               AttributePseudonymisation attributePseudonymisation,
+                              ProxiedTokenIntrospection proxiedTokenIntrospection,
                               @Value("${sp.entity_id}") String issuer,
                               @Value("${features.enforce-eduid-resource-server-linked-account}") boolean enforceEduidResourceServerLinkedAccount) {
         this.accessTokenRepository = accessTokenRepository;
         this.openIDClientRepository = openIDClientRepository;
         this.tokenGenerator = tokenGenerator;
         this.attributePseudonymisation = attributePseudonymisation;
+        this.proxiedTokenIntrospection = proxiedTokenIntrospection;
         this.issuer = issuer;
         this.enforceEduidResourceServerLinkedAccount = enforceEduidResourceServerLinkedAccount;
 
@@ -78,7 +82,12 @@ public class IntrospectEndpoint extends SecureEndpoint {
         String clientId = clientAuthentication.getClientID().getValue();
         OpenIDClient resourceServer = openIDClientRepository.findOptionalByClientId(clientId)
             .orElseThrow(() -> new UnknownClientException(clientId));
-        MDCContext.mdcContext("action", "Introspect", "rp", resourceServer.getClientId(), "accessTokenValue", accessTokenValue);
+        MDCContext.mdcContext("action", "Introspect", "rp", resourceServer.getClientId());
+        boolean proxiedIntrospection = proxiedTokenIntrospection.isApplicable(accessTokenValue);
+        if (!proxiedIntrospection) {
+            //We don't log tokens of other Authorization Servers
+            MDCContext.mdcContext("accessTokenValue", accessTokenValue);
+        }
 
         if (!secretsMatch((PlainClientSecret) clientAuthentication, resourceServer)) {
             LOG.warn("Secret does not match for RS " + resourceServer.getClientId());
@@ -89,7 +98,18 @@ public class IntrospectEndpoint extends SecureEndpoint {
             throw new UnauthorizedException("Requires ResourceServer");
         }
 
-        Optional<SignedJWT> optionalSignedJWT = tokenGenerator.parseAndValidateSignedJWT(accessTokenValue);
+        if (proxiedIntrospection) {
+            return ResponseEntity.ok(proxiedTokenIntrospection.introspect(accessTokenValue));
+        }
+
+        Optional<SignedJWT> optionalSignedJWT;
+        try {
+            optionalSignedJWT = tokenGenerator.parseAndValidateSignedJWT(accessTokenValue);
+        } catch (IllegalArgumentException e) {
+            //Thrown when the signing key is unknown, either because it is deleted or because the token is not issued by us
+            LOG.warn("Unknown signing key for access_token");
+            return ResponseEntity.ok(Collections.singletonMap("active", false));
+        }
         if (!optionalSignedJWT.isPresent()) {
             LOG.warn("Invalid access_token " + accessTokenValue);
             return ResponseEntity.ok(Collections.singletonMap("active", false));

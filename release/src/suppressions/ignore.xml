@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
-
+    <suppress>
+        <notes><![CDATA[
+        False positive: the Mongock drivers are mistaken for the MongoDB server, because of their name and version (CVE-2014-8180)
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io\.mongock/mongodb-(sync|springdata)-v4-driver@.*$</packageUrl>
+        <cpe>cpe:/a:mongodb:mongodb</cpe>
+    </suppress>
 </suppressions>

@@ -4,12 +4,12 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
     <groupId>org.openconext</groupId>
     <artifactId>oidcng-parent</artifactId>
-    <version>8.7.3</version>
+    <version>9.0.0-SNAPSHOT</version>
     <name>oidcng</name>
     <packaging>pom</packaging>
     <modules>
@@ -18,25 +18,25 @@
     </modules>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <bouncycastle.version>1.83</bouncycastle.version>
-        <commons-io.version>2.21.0</commons-io.version>
-        <dependency-check-maven.version>12.2.0</dependency-check-maven.version>
-        <git-commit-id-maven-plugin.version>9.0.2</git-commit-id-maven-plugin.version>
-        <jacoco-maven-plugin.version>0.8.14</jacoco-maven-plugin.version>
-        <jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <commons-io.version>2.22.0</commons-io.version>
+        <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
+        <git-commit-id-maven-plugin.version>10.1.0</git-commit-id-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <jakarta.xml.bind-api.version>4.0.6</jakarta.xml.bind-api.version>
         <java.version>21</java.version>
         <javase.version>3.5.4</javase.version>
         <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
-        <mongock-bom.version>4.3.8</mongock-bom.version>
+        <mongock-bom.version>5.5.1</mongock-bom.version>
         <mongodb-spring-session.version>4.0.0</mongodb-spring-session.version>
-        <oauth2-oidc-sdk.version>11.34</oauth2-oidc-sdk.version>
-        <opensaml-saml.version>5.2.2</opensaml-saml.version>
-        <rest-assured.version>6.0.1</rest-assured.version>
-        <require-maven.version>3.8.4</require-maven.version>
+        <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
+        <opensaml-saml.version>5.2.3</opensaml-saml.version>
+        <rest-assured.version>7.0.0</rest-assured.version>
+        <require-maven.version>3.9.0</require-maven.version>
         <threshold-logger.version>2.0.1</threshold-logger.version>
-        <tink.version>1.20.0</tink.version>
+        <tink.version>1.24.0</tink.version>
         <wagon-webdav-jackrabbit.version>3.5.3</wagon-webdav-jackrabbit.version>
-        <wiremock-standalone.version>3.6.0</wiremock-standalone.version>
+        <wiremock-standalone.version>3.13.3</wiremock-standalone.version>
         <xmlsec.version>4.0.4</xmlsec.version>
     </properties>
     <profiles>
@@ -50,8 +50,7 @@
                         <version>${dependency-check-maven.version}</version>
                         <configuration>
                             <format>ALL</format>
-                            <failBuildOnCVSS>7</failBuildOnCVSS>
-                            <failBuildOnAnyVulnerability>true</failBuildOnAnyVulnerability>
+                            <failBuildOnCVSS>0</failBuildOnCVSS>
                             <suppressionFile>release/src/suppressions/ignore.xml</suppressionFile>
                         </configuration>
                         <executions>

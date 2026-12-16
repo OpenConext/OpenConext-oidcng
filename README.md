@@ -10,7 +10,7 @@ OpenID Connect - SAML proxy
 ### [System Requirements](#system-requirements)
 
 - Java 21
-- Maven 3.x
+- Maven 3.9.0 or higher
 - MongoDB 7.0.x (ensure sessions are supported,
   see https://stackoverflow.com/questions/56734130/sessions-are-not-supported-by-the-mongodb-cluster-to-which-this-client-is-connec)
 
@@ -240,6 +240,36 @@ client_credentials:
   "token_type": "Bearer"
 }
 ```
+
+### [Proxied token introspection](#proxied-token-introspection)
+
+A resource server can receive access tokens that are issued by another Authorization Server (AS). With proxied token
+introspection ([AARC-G052](https://doi.org/10.5281/zenodo.10205863)) the `introspect` endpoint forwards the request to
+the AS that issued the token. This is disabled by default and is configured in the `application.yml`:
+
+```yaml
+features:
+  proxied-token-introspection: true
+
+proxied-token-introspection:
+  trusted-authorization-servers:
+    - issuer: https://as.example.org
+      jwks-uri: https://as.example.org/jwks
+      introspection-uri: https://as.example.org/introspect
+      client-id: oidcng
+      secret: secret
+```
+
+The AS is selected by the `iss` claim in the token, which must be exactly the same as the configured `issuer`. The URLs
+must use https, except for localhost. The server does not start if the feature is enabled with an invalid configuration.
+
+* Only signed JWT access tokens with an RSA or EC signature are supported. The signature and expiration are verified
+  before the token is sent to the AS.
+* Every resource server can introspect the tokens of all trusted AS's, and receives the unchanged claims of the AS.
+* The `sub` is only unique for the AS that issued the token. Resource servers must use the combination of `iss` and `sub`
+  to identify a user.
+* The response is `{"active": false}` if the AS is not trusted, can not be reached or does not return a valid response.
+  The reason is logged.
 
 ### [client JWT](#client-jwt)
 

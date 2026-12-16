@@ -1,5 +1,6 @@
 package oidc.eduid;
 
+import com.github.tomakehurst.wiremock.client.BasicCredentials;
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import oidc.AbstractIntegrationTest;
 import oidc.model.EntityType;
@@ -7,6 +8,7 @@ import oidc.model.OpenIDClient;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.IOException;
@@ -26,6 +28,12 @@ public class AttributePseudonymisationTest extends AbstractIntegrationTest {
 
     @Autowired
     private AttributePseudonymisation attributePseudonymisation;
+
+    @Value("${eduid.user}")
+    private String eduIdUser;
+
+    @Value("${eduid.password}")
+    private String eduIdPassword;
 
     @ClassRule
     public static WireMockRule wireMockRule = new WireMockRule(8098);
@@ -107,6 +115,25 @@ public class AttributePseudonymisationTest extends AbstractIntegrationTest {
         Optional<Map<String, String>> pseudonymisedAttributes = attributePseudonymisation.pseudonymise(resourceServer, openIDClient, "rs-eduid");
 
         assertFalse(pseudonymisedAttributes.isPresent());
+    }
+
+    @Test
+    public void pseudonymiseEncodesQueryParametersOnce() throws IOException {
+        stubFor(get(urlPathMatching("/attribute-manipulation")).willReturn(aResponse()
+                .withHeader("Content-Type", "application/json")
+                .withBody(objectMapper.writeValueAsString(Map.of("eduid", "rp-eduid")))));
+
+        OpenIDClient resourceServer = new OpenIDClient(Map.of(
+            "type", EntityType.OAUTH_RS.getType(),
+            "data", Map.of("entityid", "rs.example.com/a b?c=d&e=100%+1", "metaDataFields", Map.of("coin:institution_guid", "guid"))));
+        assertTrue(attributePseudonymisation.pseudonymise(resourceServer, openIDClient("mock-sp"), "rs-eduid").isPresent());
+
+        verify(getRequestedFor(urlPathEqualTo("/attribute-manipulation"))
+                .withQueryParam("eduid", equalTo("rs-eduid"))
+                .withQueryParam("sp_entity_id", equalTo("rs.example.com/a b?c=d&e=100%+1"))
+                .withQueryParam("sp_institution_guid", equalTo("guid"))
+                .withHeader("Accept", equalTo("application/json"))
+                .withBasicAuth(new BasicCredentials(eduIdUser, eduIdPassword)));
     }
 
     @Test

@@ -5,19 +5,17 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
-import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,8 +24,7 @@ public class AttributePseudonymisation {
 
     private static final Log LOG = LogFactory.getLog(AttributePseudonymisation.class);
 
-    private final RestTemplate restTemplate;
-    private final HttpHeaders headers;
+    private final RestClient restClient;
     private final URI eduIdUri;
     private final boolean enabled;
 
@@ -35,15 +32,15 @@ public class AttributePseudonymisation {
                                      @Value("${eduid.user}") String user,
                                      @Value("${eduid.password}") String password,
                                      @Value("${eduid.enabled}") boolean enabled) {
-        this.restTemplate = new RestTemplate();
-        this.restTemplate.setErrorHandler(new FaultTolerantResponseErrorHandler());
         this.eduIdUri = eduIdUri;
         this.enabled = enabled;
-
-        this.headers = new HttpHeaders();
-        this.headers.setContentType(MediaType.APPLICATION_JSON);
-        this.headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        this.headers.setBasicAuth(user, password);
+        this.restClient = RestClient.builder()
+            .defaultHeaders(headers -> {
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+                headers.setBasicAuth(user, password);
+            })
+            .build();
     }
 
     /**
@@ -85,24 +82,31 @@ public class AttributePseudonymisation {
             return Optional.empty();
         }
         Map<String, String> result = new HashMap<>();
-        HttpEntity<?> requestEntity = new HttpEntity<>(headers);
 
-        String uriString = UriComponentsBuilder.fromUri(eduIdUri)
-            .queryParam("eduid", eduId)
-            .queryParam("sp_entity_id", resourceServer.getClientId())
-            .queryParam("sp_institution_guid", resourceServerInstitutionGuid)
-            .toUriString();
+        URI uri = UriComponentsBuilder.fromUri(eduIdUri)
+            .queryParam("eduid", "{eduid}")
+            .queryParam("sp_entity_id", "{sp_entity_id}")
+            .queryParam("sp_institution_guid", "{sp_institution_guid}")
+            .encode()
+            .buildAndExpand(eduId, resourceServer.getClientId(), resourceServerInstitutionGuid)
+            .toUri();
 
         ResponseEntity<Map<String, String>> responseEntity =
-            restTemplate.exchange(uriString, HttpMethod.GET, requestEntity, new ParameterizedTypeReference<>() {
-            });
+            restClient.get()
+                .uri(uri)
+                .retrieve()
+                //Do not throw an exception for an error status, this is handled below
+                .onStatus(HttpStatusCode::isError, (request, response) -> {
+                })
+                .toEntity(new ParameterizedTypeReference<>() {
+                });
         if (responseEntity.getStatusCode().is2xxSuccessful()) {
             Map<String, String> body = responseEntity.getBody();
             result.putAll(body);
             LOG.debug(String.format("Pseudonymise result %s for RS %s, RP %s", body, resourceServer.getClientId(), openIDClient.getClientId()));
         } else {
             LOG.error(String.format("Error %s occurred in pseudonymise for RS %s, RP %s, response %s",
-                requestEntity.getBody(), resourceServer.getClientId(), openIDClient.getClientId(), responseEntity));
+                responseEntity.getStatusCode(), resourceServer.getClientId(), openIDClient.getClientId(), responseEntity));
             return Optional.empty();
         }
         return Optional.of(result);

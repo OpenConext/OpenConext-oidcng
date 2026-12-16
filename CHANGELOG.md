@@ -1,5 +1,13 @@
 # Changelog
 
+## 9.0.0
+
+- Add proxied token introspection ([AARC-G052](https://doi.org/10.5281/zenodo.10205863)): the `/introspect` endpoint can forward requests for access tokens issued by other, trusted Authorization Servers. Disabled by default, see `features.proxied-token-introspection` and the [README](README.md#proxied-token-introspection)
+- The `/introspect` endpoint returns `{"active": false}` instead of a 400 for tokens that are signed with an unknown key
+- Update java dependencies (Spring Boot 4.2.0, OpenSAML 5.2.3, Nimbus oauth2-oidc-sdk 11.39.1, Bouncy Castle 1.87, Tink 1.24.0). Building now requires Maven 3.9.0 or higher
+- Migrate from Mongock 4.3.8 to 5.5.1. Changes that were already applied are not executed again
+- Store the sessions in MongoDB with Jackson 3. Existing sessions remain valid
+
 ## 8.7.3
 
 - Fix authorization requests sent with POST, which 8.7.2 rejected after authentication. For POST requests the saved redirect URL contains no parameters, so the original request parameters are now stored with the authentication request and the replay check compares against those

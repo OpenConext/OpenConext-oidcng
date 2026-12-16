@@ -1,7 +1,8 @@
 package oidc.mongo;
 
-import com.github.cloudyrock.mongock.driver.mongodb.springdata.v3.SpringDataMongoV3Driver;
-import com.github.cloudyrock.spring.v5.MongockSpring5;
+import io.mongock.driver.mongodb.springdata.v4.SpringDataMongoV4Driver;
+import io.mongock.runner.springboot.MongockSpringboot;
+import io.mongock.runner.springboot.base.MongockApplicationRunner;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -21,15 +22,15 @@ public class MongoConfiguration {
     }
 
     @Bean
-    public MongockSpring5.MongockApplicationRunner mongockApplicationRunner(ApplicationContext springContext,
-                                                                            MongoTemplate mongoTemplate) {
-        SpringDataMongoV3Driver driver = SpringDataMongoV3Driver.withDefaultLock(mongoTemplate);
-        driver.disableTransaction();
+    public MongockApplicationRunner mongockApplicationRunner(ApplicationContext springContext,
+                                                             MongoTemplate mongoTemplate) {
+        SpringDataMongoV4Driver driver = SpringDataMongoV4Driver.withDefaultLock(mongoTemplate);
 
-        return MongockSpring5.builder()
+        return MongockSpringboot.builder()
                 .setDriver(driver)
-                .addChangeLogsScanPackage("oidc.mongo")
+                .addMigrationScanPackage("oidc.mongo")
                 .setSpringContext(springContext)
+                .setTransactional(false)
                 .buildApplicationRunner();
     }
 

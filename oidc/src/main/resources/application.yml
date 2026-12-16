@@ -5,7 +5,7 @@ logging:
     org.springframework: INFO
     org.springframework.security: INFO
     oidc: DEBUG
-    com.github.cloudyrock.mongock: TRACE
+    io.mongock: TRACE
 
 cron:
   node-cron-job-responsible: true
@@ -53,6 +53,8 @@ features:
   consent-enabled: true
   # Do we allow for Device Authorization flow
   oidcng_device_flow: true
+  # Do we forward introspection requests for tokens issued by other, trusted Authorization Servers (AARC-G052)
+  proxied-token-introspection: false
 sp:
   entity_id: https://org.openconext.local.oidc.ng
   acs_location: http://localhost:8080/login/saml2/sso/oidcng
@@ -91,6 +93,19 @@ eduid:
   password: secret
   uri: https://eduid.test2.surfconext.nl/myconext/api/
   enabled: true
+
+# The Authorization Servers we trust for proxied token introspection, see https://doi.org/10.5281/zenodo.10205863
+# Only used if features.proxied-token-introspection is true
+proxied-token-introspection:
+  trusted-authorization-servers:
+      # Must be exactly the same as the iss claim in the access tokens, including a trailing slash
+    - issuer: https://as.example.org
+      # The public keys used to verify the signature of the access tokens
+      jwks-uri: https://as.example.org/jwks
+      introspection-uri: https://as.example.org/introspect
+      # The credentials of this oidcng instance at the trusted Authorization Server
+      client-id: oidcng
+      secret: secret
 
 management:
   health:

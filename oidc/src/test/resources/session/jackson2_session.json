@@ -1,0 +1,124 @@
+{
+  "_id": "jackson2-session",
+  "intervalSeconds": 1800,
+  "originalSessionId": "jackson2-session",
+  "createdMillis": 1797420639140,
+  "accessedMillis": 1797420639140,
+  "attrs": {
+    "@class": "java.util.HashMap",
+    "SPRING_SECURITY_CONTEXT": {
+      "@class": "org.springframework.security.core.context.SecurityContextImpl",
+      "authentication": {
+        "@class": "oidc.user.OidcSamlAuthentication",
+        "authorities": [
+          "java.util.Collections$UnmodifiableRandomAccessList",
+          [
+            {
+              "@class": "org.springframework.security.core.authority.SimpleGrantedAuthority",
+              "authority": "ROLE_USER"
+            }
+          ]
+        ],
+        "details": null,
+        "authenticated": true,
+        "name": "urn:collab:person:example.com:admin",
+        "user": {
+          "@class": "oidc.model.User",
+          "_id": null,
+          "sub": "sub",
+          "unspecifiedNameId": "urn:collab:person:example.com:admin",
+          "authenticatingAuthority": "authenticatingAuthority",
+          "clientId": "clientId",
+          "updatedAt": 1797420639,
+          "attributes": {
+            "@class": "java.util.HashMap",
+            "email_verified": true,
+            "edumember_is_member_of": [
+              "java.util.ArrayList",
+              [
+                "urn:group:1",
+                "urn:group:2"
+              ]
+            ],
+            "email": "jdoe@example.com"
+          },
+          "acrClaims": [
+            "java.util.ArrayList",
+            [
+              "acr1",
+              "acr2"
+            ]
+          ]
+        },
+        "authenticationRequestID": "authenticationRequestId"
+      }
+    },
+    "SPRING_SECURITY_SAVED_REQUEST": {
+      "@class": "org.springframework.security.web.savedrequest.DefaultSavedRequest",
+      "cookies": [
+        "java.util.ArrayList",
+        [
+          {
+            "@class": "org.springframework.security.web.savedrequest.SavedCookie",
+            "name": "name",
+            "value": "value",
+            "domain": null,
+            "maxAge": -1,
+            "path": null,
+            "secure": false
+          }
+        ]
+      ],
+      "locales": [
+        "java.util.ArrayList",
+        [
+          "en",
+          "en"
+        ]
+      ],
+      "headers": {
+        "@class": "java.util.TreeMap",
+        "Accept": [
+          "java.util.ArrayList",
+          [
+            "text/html"
+          ]
+        ],
+        "Accept-Language": [
+          "java.util.ArrayList",
+          [
+            "en, en"
+          ]
+        ],
+        "Cookie": [
+          "java.util.ArrayList",
+          [
+            "name=value"
+          ]
+        ]
+      },
+      "parameters": {
+        "@class": "java.util.TreeMap",
+        "client_id": [
+          "mock-sp"
+        ],
+        "scope": [
+          "openid"
+        ]
+      },
+      "contextPath": "",
+      "method": "GET",
+      "pathInfo": null,
+      "queryString": "client_id=mock-sp&scope=openid",
+      "requestURI": "/oidc/authorize",
+      "requestURL": "http://localhost/oidc/authorize",
+      "scheme": "http",
+      "serverName": "localhost",
+      "servletPath": "",
+      "serverPort": 80,
+      "matchingRequestParameterName": "continue"
+    },
+    "attempts": 3
+  },
+  "principal": "urn:collab:person:example.com:admin"
+}
