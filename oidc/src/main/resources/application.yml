@@ -54,7 +54,7 @@ features:
   # Do we allow for Device Authorization flow
   oidcng_device_flow: true
   # Do we forward introspection requests for tokens issued by other, trusted Authorization Servers (AARC-G052)
-  proxied-token-introspection: false
+  proxied-token-introspection: true
 sp:
   entity_id: https://org.openconext.local.oidc.ng
   acs_location: http://localhost:8080/login/saml2/sso/oidcng
@@ -98,12 +98,12 @@ eduid:
 # Only used if features.proxied-token-introspection is true
 proxied-token-introspection:
   trusted-authorization-servers:
-      # Must be exactly the same as the iss claim in the access tokens, including a trailing slash
-    - issuer: https://as.example.org
+    # Must be exactly mock_as.issuer of the playground (no trailing slash)
+    - issuer: http://localhost:8079/oidc/api/mock-as
       # The public keys used to verify the signature of the access tokens
-      jwks-uri: https://as.example.org/jwks
-      introspection-uri: https://as.example.org/introspect
-      # The credentials of this oidcng instance at the trusted Authorization Server
+      jwks-uri: http://localhost:8079/oidc/api/mock-as/jwks
+      introspection-uri: http://localhost:8079/oidc/api/mock-as/introspect
+      # Must match mock_as.client_id and mock_as.secret of the playground
       client-id: oidcng
       secret: secret
 
