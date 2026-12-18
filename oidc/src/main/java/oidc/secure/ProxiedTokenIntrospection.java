@@ -86,35 +86,36 @@ public class ProxiedTokenIntrospection {
     /**
      * Introspect the token at the Authorization Server that issued the token.
      *
+     * @param logContext identifies the calling Resource Server and its IP address in log statements
      * @return the unchanged claims of the issuing Authorization Server, or only active=false if there is any doubt
      */
-    public Map<String, Object> introspect(String token) {
+    public Map<String, Object> introspect(String token, String logContext) {
         return parse(token)
-            .flatMap(this::doIntrospect)
+            .flatMap(foreignToken -> doIntrospect(foreignToken, logContext))
             .orElseGet(() -> Map.of("active", false));
     }
 
-    private Optional<Map<String, Object>> doIntrospect(ForeignToken token) {
+    private Optional<Map<String, Object>> doIntrospect(ForeignToken token, String logContext) {
         AuthorizationServer authorizationServer = authorizationServers.get(token.issuer());
         if (authorizationServer == null) {
-            LOG.warn(String.format("Issuer of %s is not a trusted Authorization Server", token));
+            LOG.warn(String.format("Issuer of %s is not a trusted Authorization Server, %s", token, logContext));
             return Optional.empty();
         }
         try {
             //Verifies the signature, the issuer and the expiration
             authorizationServer.jwtProcessor().process(token.signedJWT(), null);
         } catch (BadJOSEException | JOSEException e) {
-            LOG.warn(String.format("Validation failed of %s: %s", token, e.getMessage()));
+            LOG.warn(String.format("Validation failed of %s: %s, %s", token, e.getMessage(), logContext));
             return Optional.empty();
         }
         TokenIntrospectionSuccessResponse response;
         try {
             response = callIntrospectionEndpoint(authorizationServer, token);
         } catch (IOException | ParseException e) {
-            LOG.warn(String.format("Introspection failed for %s: %s", token, e.getMessage()));
+            LOG.warn(String.format("Introspection failed for %s: %s, %s", token, e.getMessage(), logContext));
             return Optional.empty();
         }
-        return claims(token, response);
+        return claims(token, response, logContext);
     }
 
     private TokenIntrospectionSuccessResponse callIntrospectionEndpoint(AuthorizationServer authorizationServer,
@@ -132,24 +133,24 @@ public class ProxiedTokenIntrospection {
         return TokenIntrospectionSuccessResponse.parse(httpRequest.send());
     }
 
-    private Optional<Map<String, Object>> claims(ForeignToken token, TokenIntrospectionSuccessResponse response) {
+    private Optional<Map<String, Object>> claims(ForeignToken token, TokenIntrospectionSuccessResponse response, String logContext) {
         if (!response.isActive()) {
-            LOG.info(String.format("Not active: %s", token));
+            LOG.info(String.format("Not active: %s, %s", token, logContext));
             return Optional.empty();
         }
         Map<String, Object> claims = new TreeMap<>(response.toJSONObject());
         Object issuer = claims.putIfAbsent("iss", token.issuer());
         if (issuer != null && !token.issuer().equals(issuer)) {
-            LOG.warn(String.format("Introspection response has a different issuer %s for %s", issuer, token));
+            LOG.warn(String.format("Introspection response has a different issuer %s for %s, %s", issuer, token, logContext));
             return Optional.empty();
         }
         //For example refresh tokens can not be used by a RS
         Object tokenType = claims.get("token_type");
         if (tokenType != null && !"Bearer".equalsIgnoreCase(tokenType.toString())) {
-            LOG.warn(String.format("Introspection response has unsupported token_type %s for %s", tokenType, token));
+            LOG.warn(String.format("Introspection response has unsupported token_type %s for %s, %s", tokenType, token, logContext));
             return Optional.empty();
         }
-        LOG.info(String.format("Returning proxied introspect active true for %s", token));
+        LOG.info(String.format("Returning proxied introspect active true for %s, %s", token, logContext));
         return Optional.of(claims);
     }
 

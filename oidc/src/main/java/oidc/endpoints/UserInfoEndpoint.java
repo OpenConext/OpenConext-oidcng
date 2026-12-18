@@ -13,6 +13,7 @@ import oidc.model.User;
 import oidc.repository.AccessTokenRepository;
 import oidc.saml.AuthnRequestContextConsumer;
 import oidc.secure.TokenGenerator;
+import oidc.web.ClientAddress;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.http.HttpStatus;
@@ -58,7 +59,7 @@ public class UserInfoEndpoint {
 
     private ResponseEntity<Map<String, Object>> handleMissingToken(com.nimbusds.oauth2.sdk.ParseException e, HttpServletRequest request) {
         LOG.warn(String.format("UserInfo request failed: %s | Path: %s | IP: %s",
-            e.getMessage(), request.getRequestURI(), request.getRemoteAddr()));
+            e.getMessage(), request.getRequestURI(), ClientAddress.clientAddress(request)));
 
         Map<String, Object> body = Map.of(
             "error", "invalid_request",

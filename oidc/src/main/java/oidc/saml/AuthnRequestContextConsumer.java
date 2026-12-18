@@ -24,6 +24,7 @@ import oidc.repository.AuthenticationRequestRepository;
 import oidc.repository.OpenIDClientRepository;
 import oidc.secure.JWTRequest;
 import oidc.secure.SavedRequestBinding;
+import oidc.web.ClientAddress;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.opensaml.core.config.ConfigurationService;
@@ -93,9 +94,7 @@ public class AuthnRequestContextConsumer implements Consumer<OpenSaml5Authentica
         AuthnRequest authnRequest = authnRequestContext.getAuthnRequest();
         HttpServletRequest request = authnRequestContext.getRequest();
 
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        String remoteIp = StringUtils.hasText(xForwardedFor) && !xForwardedFor.equalsIgnoreCase("unknown")
-            ? xForwardedFor.split(",")[0].trim() : request.getRemoteAddr();
+        String remoteIp = ClientAddress.clientAddress(request);
 
         HttpSession session = request.getSession(false);
         if (session == null) {

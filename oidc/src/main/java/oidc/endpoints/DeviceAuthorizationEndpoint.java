@@ -19,6 +19,7 @@ import oidc.repository.DeviceAuthorizationRepository;
 import oidc.secure.SavedRequestBinding;
 import oidc.repository.OpenIDClientRepository;
 import oidc.user.OidcSamlAuthentication;
+import oidc.web.ClientAddress;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -152,7 +153,7 @@ public class DeviceAuthorizationEndpoint implements OidcEndpoint {
         if (StringUtils.hasText(hint)) {
             userCodeRef.set(SimpleEncryptionHandler.decrypt(hint));
         }
-        String address = clientAddress(request);
+        String address = ClientAddress.clientAddress(request);
         if (StringUtils.hasText(userCodeRef.get()) && !rateLimited(address)) {
             //When the code checks out, then retrieve the client for displaying purposes
             Optional<DeviceAuthorization> byUserCode = findByUserCode(userCodeRef.get());
@@ -194,7 +195,7 @@ public class DeviceAuthorizationEndpoint implements OidcEndpoint {
     public ModelAndView postVerify(@RequestParam Map<String, String> body, HttpServletRequest request) {
         //Check if the code is ok, otherwise return error
         String userCode = body.getOrDefault("userCode", body.get("userCodeComplete"));
-        String address = clientAddress(request);
+        String address = ClientAddress.clientAddress(request);
         if (rateLimited(address)) {
             LOG.warn("Device verification rate limit exceeded for " + address);
             return rateLimitedView(request);
@@ -212,14 +213,6 @@ public class DeviceAuthorizationEndpoint implements OidcEndpoint {
                     return rateLimited(address) ? rateLimitedView(request) : this.verification(null, null, "true", request);
                 });
         return modelAndView;
-    }
-
-    //X-Forwarded-For is overwritten by the load balancer, so the first hop is the address of the client. Same logic as in
-    //AuthnRequestContextConsumer
-    private String clientAddress(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        return StringUtils.hasText(xForwardedFor) && !xForwardedFor.equalsIgnoreCase("unknown") ?
-                xForwardedFor.split(",")[0].trim() : request.getRemoteAddr();
     }
 
     private ModelAndView rateLimitedView(HttpServletRequest request) {

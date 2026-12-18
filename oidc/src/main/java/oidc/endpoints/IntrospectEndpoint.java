@@ -19,6 +19,7 @@ import oidc.repository.AccessTokenRepository;
 import oidc.repository.OpenIDClientRepository;
 import oidc.secure.ProxiedTokenIntrospection;
 import oidc.secure.TokenGenerator;
+import oidc.web.ClientAddress;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,15 +74,20 @@ public class IntrospectEndpoint extends SecureEndpoint {
         TokenIntrospectionRequest tokenIntrospectionRequest = TokenIntrospectionRequest.parse(httpRequest);
         ClientAuthentication clientAuthentication = tokenIntrospectionRequest.getClientAuthentication();
         String accessTokenValue = tokenIntrospectionRequest.getToken().getValue();
+        String ipAddress = ClientAddress.clientAddress(request);
 
         //https://tools.ietf.org/html/rfc7662 is vague about the authorization requirements, but we enforce basic auth
         if (!(clientAuthentication instanceof PlainClientSecret)) {
-            LOG.warn("No authentication present");
+            LOG.warn(String.format("No authentication present, IP: %s", ipAddress));
             throw new UnauthorizedException("Invalid user / secret");
         }
         String clientId = clientAuthentication.getClientID().getValue();
         OpenIDClient resourceServer = openIDClientRepository.findOptionalByClientId(clientId)
-            .orElseThrow(() -> new UnknownClientException(clientId));
+            .orElseThrow(() -> {
+                LOG.warn(String.format("Unknown RS %s, IP: %s", clientId, ipAddress));
+                return new UnknownClientException(clientId);
+            });
+        String logContext = String.format("RS: %s, IP: %s", clientId, ipAddress);
         MDCContext.mdcContext("action", "Introspect", "rp", resourceServer.getClientId());
         boolean proxiedIntrospection = proxiedTokenIntrospection.isApplicable(accessTokenValue);
         if (!proxiedIntrospection) {
@@ -90,16 +96,16 @@ public class IntrospectEndpoint extends SecureEndpoint {
         }
 
         if (!secretsMatch((PlainClientSecret) clientAuthentication, resourceServer)) {
-            LOG.warn("Secret does not match for RS " + resourceServer.getClientId());
+            LOG.warn("Secret does not match, " + logContext);
             throw new UnauthorizedException("Invalid user / secret");
         }
         if (!resourceServer.isResourceServer()) {
-            LOG.warn("RS required for not configured for RP " + resourceServer.getClientId());
+            LOG.warn("Client is not configured as resource server, " + logContext);
             throw new UnauthorizedException("Requires ResourceServer");
         }
 
         if (proxiedIntrospection) {
-            return ResponseEntity.ok(proxiedTokenIntrospection.introspect(accessTokenValue));
+            return ResponseEntity.ok(proxiedTokenIntrospection.introspect(accessTokenValue, logContext));
         }
 
         Optional<SignedJWT> optionalSignedJWT;
@@ -107,23 +113,23 @@ public class IntrospectEndpoint extends SecureEndpoint {
             optionalSignedJWT = tokenGenerator.parseAndValidateSignedJWT(accessTokenValue);
         } catch (IllegalArgumentException e) {
             //Thrown when the signing key is unknown, either because it is deleted or because the token is not issued by us
-            LOG.warn("Unknown signing key for access_token");
+            LOG.warn("Unknown signing key for access_token, " + logContext);
             return ResponseEntity.ok(Collections.singletonMap("active", false));
         }
         if (!optionalSignedJWT.isPresent()) {
-            LOG.warn("Invalid access_token " + accessTokenValue);
+            LOG.warn(String.format("Invalid access_token %s, %s", accessTokenValue, logContext));
             return ResponseEntity.ok(Collections.singletonMap("active", false));
         }
         SignedJWT signedJWT = optionalSignedJWT.get();
         String jwtId = signedJWT.getJWTClaimsSet().getJWTID();
         Optional<AccessToken> optionalAccessToken = accessTokenRepository.findByJwtId(jwtId);
         if (!optionalAccessToken.isPresent()) {
-            LOG.warn("No access_token found " + accessTokenValue);
+            LOG.warn(String.format("No access_token found %s, %s", accessTokenValue, logContext));
             return ResponseEntity.ok(Collections.singletonMap("active", false));
         }
         AccessToken accessToken = optionalAccessToken.get();
         if (accessToken.isExpired(Clock.systemDefaultZone())) {
-            LOG.warn("Access token is expired " + accessTokenValue);
+            LOG.warn(String.format("Access token is expired %s, %s", accessTokenValue, logContext));
             return ResponseEntity.ok(Collections.singletonMap("active", false));
         }
 
@@ -136,9 +142,10 @@ public class IntrospectEndpoint extends SecureEndpoint {
             .orElseThrow(() -> new UnknownClientException(accessToken.getClientId()));
         if (!openIDClient.getClientId().equals(resourceServer.getClientId()) &&
             !openIDClient.getAllowedResourceServers().contains(resourceServer.getClientId())) {
-            throw new UnauthorizedException(
-                String.format("RP %s is not allowed to use the API of resource server %s. Allowed resource servers are %s",
-                    accessToken.getClientId(), resourceServer.getClientId(), openIDClient.getAllowedResourceServers()));
+            String message = String.format("RP %s is not allowed to use the API of resource server %s. Allowed resource servers are %s",
+                accessToken.getClientId(), resourceServer.getClientId(), openIDClient.getAllowedResourceServers());
+            LOG.warn(String.format("%s, IP: %s", message, ipAddress));
+            throw new UnauthorizedException(message);
         }
 
         if (isUserAccessToken) {
@@ -157,7 +164,7 @@ public class IntrospectEndpoint extends SecureEndpoint {
 
             boolean validPseudonymisation = validPseudonymisation(result, resourceServer, openIDClient);
             if (!validPseudonymisation && enforceEduidResourceServerLinkedAccount) {
-                LOG.warn(String.format("Pseudonymisation failed. No eduperson_principal_name for RS %s", resourceServer.getClientId()));
+                LOG.warn("Pseudonymisation failed. No eduperson_principal_name, " + logContext);
                 return ResponseEntity.ok(Collections.singletonMap("active", false));
             }
         }
