@@ -1,6 +1,7 @@
 package oidc.crypto;
 
 import lombok.SneakyThrows;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.CertIOException;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -125,19 +126,21 @@ public class KeyGenerator {
         Object obj = parser.readObject();
         parser.close();
         JcaPEMKeyConverter converter = new JcaPEMKeyConverter().setProvider("BC");
-        KeyPair kp;
-        if (obj instanceof PEMEncryptedKeyPair) {
-            // Encrypted key - we will use provided password
-            PEMEncryptedKeyPair ckp = (PEMEncryptedKeyPair) obj;
+        if (obj instanceof PEMEncryptedKeyPair ckp) {
+            // Encrypted PKCS#1 key ("BEGIN RSA PRIVATE KEY" with Proc-Type: ENCRYPTED) - empty password
             PEMDecryptorProvider decProv = new JcePEMDecryptorProviderBuilder().build("".toCharArray());
-            kp = converter.getKeyPair(ckp.decryptKeyPair(decProv));
-        } else {
-            // Unencrypted key - no password needed
-            PEMKeyPair ukp = (PEMKeyPair) obj;
-            kp = converter.getKeyPair(ukp);
+            return converter.getKeyPair(ckp.decryptKeyPair(decProv)).getPrivate();
         }
-
-        return kp.getPrivate();
+        if (obj instanceof PrivateKeyInfo pki) {
+            // Unencrypted PKCS#8 key ("BEGIN PRIVATE KEY") - contains only the private key, no key pair
+            return converter.getPrivateKey(pki);
+        }
+        if (obj instanceof PEMKeyPair ukp) {
+            // Unencrypted PKCS#1 key ("BEGIN RSA PRIVATE KEY")
+            return converter.getKeyPair(ukp).getPrivate();
+        }
+        throw new IllegalArgumentException("Unsupported private key format: " +
+                (obj == null ? "null" : obj.getClass().getName()));
     }
 
 }
