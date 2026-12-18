@@ -134,7 +134,7 @@ public class ProxiedTokenIntrospection {
 
     private Optional<Map<String, Object>> claims(ForeignToken token, TokenIntrospectionSuccessResponse response) {
         if (!response.isActive()) {
-            LOG.debug(String.format("Not active: %s", token));
+            LOG.info(String.format("Not active: %s", token));
             return Optional.empty();
         }
         Map<String, Object> claims = new TreeMap<>(response.toJSONObject());
@@ -149,7 +149,7 @@ public class ProxiedTokenIntrospection {
             LOG.warn(String.format("Introspection response has unsupported token_type %s for %s", tokenType, token));
             return Optional.empty();
         }
-        LOG.debug(String.format("Returning proxied introspect active true for %s", token));
+        LOG.info(String.format("Returning proxied introspect active true for %s", token));
         return Optional.of(claims);
     }
 
