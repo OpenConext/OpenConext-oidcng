@@ -46,6 +46,7 @@ import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.CollectionUtils;
@@ -131,8 +132,11 @@ public class AuthorizationEndpoint implements OidcEndpoint {
         // Validate query parameter size to prevent heap problems
         validateQueryParamSize(parameters);
 
+        //Spring adds the 'continue' parameter to the request that is replayed after the login. Without it, this is a new
+        //request from the RP in a session that is still authenticated for a previous one
+        boolean newRequest = !parameters.containsKey(REPLAYED_REQUEST_PARAMETER);
         //to enable consent, set consentRequired to true
-        return doAuthorization(parameters, (OidcSamlAuthentication) authentication, request, consentEnabled);
+        return doAuthorization(parameters, (OidcSamlAuthentication) authentication, request, consentEnabled, newRequest);
     }
 
     @PostMapping(value = "/oidc/consent", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -143,13 +147,14 @@ public class AuthorizationEndpoint implements OidcEndpoint {
 
         LinkedMultiValueMap<String, String> parameters = new LinkedMultiValueMap<>();
         parameters.setAll(body);
-        return this.doAuthorization(parameters, (OidcSamlAuthentication) authentication, request, false);
+        return this.doAuthorization(parameters, (OidcSamlAuthentication) authentication, request, false, false);
     }
 
     private ModelAndView doAuthorization(MultiValueMap<String, String> parameters,
                                          OidcSamlAuthentication samlAuthentication,
                                          HttpServletRequest request,
-                                         boolean consentRequired) throws ParseException, CertificateException, JOSEException, IOException, BadJOSEException, java.text.ParseException, URISyntaxException {
+                                         boolean consentRequired,
+                                         boolean newRequest) throws ParseException, CertificateException, JOSEException, IOException, BadJOSEException, java.text.ParseException, URISyntaxException {
         AuthorizationRequest authenticationRequest = AuthorizationRequest.parse(parameters);
 
         Scope scope = authenticationRequest.getScope();
@@ -183,9 +188,19 @@ public class AuthorizationEndpoint implements OidcEndpoint {
 
         User user = samlAuthentication.getUser();
         MDCContext.mdcContext(user);
-        assertLoginBoundToClient(user, client.getClientId());
-        assertMatchesSavedRequest(authenticationRequestRepository, samlAuthentication.getAuthenticationRequestID(),
-            firstValues(parameters), CONSENT_FORM_PARAMETERS);
+        try {
+            assertLoginBoundToClient(user, client.getClientId());
+            assertMatchesSavedRequest(authenticationRequestRepository, samlAuthentication.getAuthenticationRequestID(),
+                firstValues(parameters), CONSENT_FORM_PARAMETERS);
+        } catch (UnauthorizedException e) {
+            if (!newRequest) {
+                throw e;
+            }
+            //Handled by Spring Security, which saves this request and starts a new login. Do not add the cause, because
+            //Spring MVC would then use the @ResponseStatus of the UnauthorizedException
+            LOG.debug("Starting a new login for client " + clientId + ": " + e.getMessage());
+            throw new InsufficientAuthenticationException("New login required: " + e.getMessage());
+        }
 
         if (scope != null) {
             List<String> scopeList = scope.toStringList();
@@ -280,6 +295,9 @@ public class AuthorizationEndpoint implements OidcEndpoint {
 
     //The consent form adds the submit button 'yes' to the original parameters
     private static final Set<String> CONSENT_FORM_PARAMETERS = Set.of("yes");
+
+    //The default matchingRequestParameterName of the HttpSessionRequestCache
+    private static final String REPLAYED_REQUEST_PARAMETER = "continue";
 
     private static Map<String, String> firstValues(MultiValueMap<String, String> parameters) {
         Map<String, String> result = new HashMap<>();

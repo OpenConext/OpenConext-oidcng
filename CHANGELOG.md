@@ -7,6 +7,7 @@
 - Update java dependencies (Spring Boot 4.2.0, OpenSAML 5.2.3, Nimbus oauth2-oidc-sdk 11.39.1, Bouncy Castle 1.87, Tink 1.24.0). Building now requires Maven 3.9.0 or higher
 - Migrate from Mongock 4.3.8 to 5.5.1. Changes that were already applied are not executed again
 - Store the sessions in MongoDB with Jackson 3. Existing sessions remain valid
+- Start a new login for a new authorization request in a session that is still authenticated for a previous request, for example after an approved device code or an abandoned consent. Since 8.7.2 these requests were rejected with a 401, which mostly affected clients using PKCE as every request has another `code_challenge`
 
 ## 8.7.3
 

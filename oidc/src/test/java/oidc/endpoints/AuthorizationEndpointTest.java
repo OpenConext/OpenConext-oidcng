@@ -68,6 +68,7 @@ public class AuthorizationEndpointTest extends AbstractIntegrationTest implement
         //The login (and the EB access rules) were for mock-rp, but the code is requested for mock-sp
         Response response = given()
                 .redirects().follow(false)
+                .queryParam("continue", "")
                 .queryParam("login_client_id", "mock-rp")
                 .queryParam("client_id", "mock-sp")
                 .queryParam("response_type", "code")
@@ -112,6 +113,7 @@ public class AuthorizationEndpointTest extends AbstractIntegrationTest implement
             URLEncoder.encode(redirectUri, StandardCharsets.UTF_8);
         Response response = given()
                 .redirects().follow(false)
+                .queryParam("continue", "")
                 .queryParam("original_request_url", original)
                 .queryParam("client_id", "mock-sp")
                 .queryParam("response_type", "code")
