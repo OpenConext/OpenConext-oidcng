@@ -266,6 +266,11 @@ must use https, except for localhost. The server does not start if the feature i
 * Only signed JWT access tokens with an RSA or EC signature are supported. The signature and expiration are verified
   before the token is sent to the AS.
 * Every resource server can introspect the tokens of all trusted AS's, and receives the unchanged claims of the AS.
+* There is no check if the token is intended for the resource server that calls the `introspect` endpoint. The
+  `allowedResourceServers` of a client only apply to tokens issued by OpenConext-oidcng, and the AS does not know which
+  resource server is calling. Resource servers must therefore verify that the `aud` claim in the response contains their
+  own identifier at the AS, and reject the token if it does not or if the `aud` is missing. Otherwise, a token intended
+  for one resource server can be used at another resource server.
 * The `sub` is only unique for the AS that issued the token. Resource servers must use the combination of `iss` and `sub`
   to identify a user.
 * The response is `{"active": false}` if the AS is not trusted, can not be reached or does not return a valid response.
